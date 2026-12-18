@@ -189,3 +189,32 @@ export async function resendVerification(
     return { status: 'error', message: 'Something went wrong on our end. Please try again, or call us at 504-323-4935.' };
   }
 }
+
+
+export interface AccountCheckState {
+  status: 'idle' | 'found' | 'not-found' | 'error';
+  email?: string;
+  message?: string;
+}
+
+// The public "Do I have an account?" check. Only an exact, full email address
+// gets an answer, and the answer is only yes or no: no names or other details.
+export async function checkForAccount(
+  previousState: AccountCheckState,
+  formData: FormData,
+): Promise<AccountCheckState> {
+  // Spam trap, as on the New Client form.
+  if (formData.get('website')) return { status: 'not-found' };
+  const parsed = z.string().trim().toLowerCase().max(254).email().safeParse(formData.get('email'));
+  if (!parsed.success) {
+    return { status: 'error', message: 'Please enter your full email address.' };
+  }
+  try {
+    const sql = getDb();
+    const [match] = await sql`SELECT 1 FROM clients WHERE email = ${parsed.data} LIMIT 1`;
+    return { status: match ? 'found' : 'not-found', email: parsed.data };
+  } catch (error) {
+    console.error('Failed to check for an account', error);
+    return { status: 'error', message: 'Something went wrong on our end. Please try again, or call us at 504-323-4935.' };
+  }
+}
