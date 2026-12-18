@@ -83,6 +83,8 @@ export function parseAddress(value) {
   if (!text) return null;
   // Invoice headers lost the line break between street and city: "Main StreetNew Orleans".
   text = text.replace(new RegExp(`([a-z0-9.])(${LA_CITIES}|Suite\\b)`, 'g'), '$1, $2');
+  // "Suite 317New Port Richey" -> "Suite 317, New Port Richey"
+  text = text.replace(/\b((?:Suite|Ste\.?|Unit|Apt\.?)\s*#?\d+)(?=[A-Z])/g, '$1, ');
   // "Pa19444" -> "PA 19444"
   text = text.replace(/\b([A-Za-z]{2})(\d{5})\b/, (m, st, zip) => `${st.toUpperCase()} ${zip}`);
   const zipMatch = text.match(/\b(\d{5})(?:-(\d{4}))?\s*\.?$/);
@@ -103,7 +105,7 @@ export function parseAddress(value) {
       return { street: tidy(beforeState.slice(0, comma)), city: tidy(beforeState.slice(comma + 1)), state, zip, complete: Boolean(zip) };
     }
     // "123 Main St New Orleans LA": find a known city at the end.
-    const city = beforeState.match(CITY_AT_END) ?? beforeState.match(/\s([A-Z][a-z]+(?: [A-Z][a-z]+)?)$/);
+    const city = beforeState.match(CITY_AT_END) ?? beforeState.match(/\s([A-Z][a-z]+(?: [A-Z][a-z]+){0,2})$/);
     if (city) {
       return { street: tidy(beforeState.slice(0, city.index)).replace(/,$/, ''), city: /^nola$/i.test(city[1]) ? 'New Orleans' : city[1], state, zip, complete: Boolean(zip) };
     }
