@@ -5,7 +5,8 @@
     "dev": "next dev",
     "start": "next start",
     "db:migrate": "node --env-file-if-exists=.env.local scripts/migrate.mjs",
-    "db:import-clients": "node --env-file-if-exists=.env.local scripts/import-clients.mjs"
+    "db:import-clients": "node --env-file-if-exists=.env.local scripts/import-clients.mjs",
+    "admin:hash-password": "node scripts/hash-password.mjs"
   },
   "dependencies": {
     "@heroicons/react": "^2.1.4",
