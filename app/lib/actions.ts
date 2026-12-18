@@ -28,6 +28,15 @@ const FIELDS: NewClientField[] = [
 
 const POSTGRES_UNIQUE_VIOLATION = '23505';
 
+function duplicateEmailState(values: Partial<Record<NewClientField, string>>): NewClientFormState {
+  return {
+    status: 'error',
+    message: 'We already have a client account with that email address. If you have not confirmed it yet, check your inbox for our email. Call us at 504-323-4935 if you need to update your information.',
+    errors: { email: 'This email address is already registered.' },
+    values,
+  };
+}
+
 export async function createClient(
   previousState: NewClientFormState,
   formData: FormData,
@@ -59,6 +68,12 @@ export async function createClient(
   const { token, tokenHash } = createVerificationToken();
   try {
     const sql = getDb();
+    // Imported clients can share an email, so the database only guards website
+    // signups. Check every client so an imported one is not signed up twice.
+    const [existing] = await sql`SELECT 1 FROM clients WHERE email = ${client.email} LIMIT 1`;
+    if (existing) {
+      return duplicateEmailState(values);
+    }
     await sql`
       INSERT INTO clients (
         client_type, name, business_name, email, phone,
@@ -72,12 +87,7 @@ export async function createClient(
     `;
   } catch (error) {
     if ((error as { code?: string }).code === POSTGRES_UNIQUE_VIOLATION) {
-      return {
-        status: 'error',
-        message: 'We already have a client account with that email address. If you have not confirmed it yet, check your inbox for our email. Call us at 504-323-4935 if you need to update your information.',
-        errors: { email: 'This email address is already registered.' },
-        values,
-      };
+      return duplicateEmailState(values);
     }
     console.error('Failed to save new client', error);
     return {
@@ -162,7 +172,10 @@ export async function resendVerification(
       SET verification_token_hash = ${tokenHash},
           verification_expires_at = now() + make_interval(days => ${VERIFICATION_LINK_DAYS}),
           verification_sent_at = now()
-      WHERE email = ${parsed.data}
+      WHERE id = (
+        -- One email can belong to more than one imported client; use the newest.
+        SELECT id FROM clients WHERE email = ${parsed.data} ORDER BY created_at DESC LIMIT 1
+      )
         AND email_verified_at IS NULL
         AND (verification_sent_at IS NULL OR verification_sent_at < now() - make_interval(mins => ${RESEND_WAIT_MINUTES}))
       RETURNING name, email
