@@ -35,7 +35,7 @@ const ClientCard: React.FC<ClientCardProps> = ({ client }) => {
         {client.status && <Badge label={client.status} tone="gray" />}
         {client.email && !client.emailVerified && client.source === 'website' && <Badge label="Email not verified" tone="yellow" />}
       </div>
-      {client.businessName && <div className="text-gray-700">c/o {client.name}</div>}
+      {client.businessName && client.name !== client.businessName && <div className="text-gray-700">c/o {client.name}</div>}
 
       <div className="mt-2 flex flex-col gap-1 text-sm sm:text-base">
         {client.phone && (
